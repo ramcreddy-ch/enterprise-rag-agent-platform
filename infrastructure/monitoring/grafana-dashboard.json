@@ -1,0 +1,117 @@
+{
+  "title": "Enterprise RAG Agent Platform",
+  "uid": "enterprise-rag-agent",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "timezone": "utc",
+  "time": { "from": "now-6h", "to": "now" },
+  "refresh": "30s",
+  "tags": ["rag", "langgraph", "agentic-ai"],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Query latency p50/p95/p99",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [
+        { "expr": "histogram_quantile(0.50, sum(rate(rag_query_latency_seconds_bucket[5m])) by (le))", "legendFormat": "p50" },
+        { "expr": "histogram_quantile(0.95, sum(rate(rag_query_latency_seconds_bucket[5m])) by (le))", "legendFormat": "p95" },
+        { "expr": "histogram_quantile(0.99, sum(rate(rag_query_latency_seconds_bucket[5m])) by (le))", "legendFormat": "p99" }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Per-stage latency (p95)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(rag_stage_latency_seconds_bucket[5m])) by (le, stage))",
+          "legendFormat": "{{stage}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Query throughput",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 8 },
+      "targets": [
+        { "expr": "sum(rate(rag_query_latency_seconds_count[5m]))", "legendFormat": "queries/sec" }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Hallucination block rate",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 8 },
+      "targets": [
+        {
+          "expr": "sum(rate(rag_hallucination_block_total[5m])) / sum(rate(rag_query_latency_seconds_count[5m]))",
+          "legendFormat": "block rate"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "ACL denial rate",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 8 },
+      "targets": [
+        { "expr": "sum(rate(rag_acl_denial_total[5m]))", "legendFormat": "denials/sec" }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Escalation rate by reason",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "targets": [
+        { "expr": "sum(rate(rag_escalation_total[5m])) by (reason)", "legendFormat": "{{reason}}" }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Citation coverage (p50)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.50, sum(rate(rag_citation_coverage_ratio_bucket[5m])) by (le))",
+          "legendFormat": "median citation coverage"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Cache hit rate",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 24 },
+      "targets": [
+        {
+          "expr": "sum(rate(rag_cache_hit_total[5m])) / (sum(rate(rag_cache_hit_total[5m])) + sum(rate(rag_cache_miss_total[5m])))",
+          "legendFormat": "hit rate"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Search backend availability",
+      "type": "stat",
+      "gridPos": { "h": 8, "w": 6, "x": 12, "y": 24 },
+      "targets": [
+        { "expr": "rag_search_backend_available", "legendFormat": "available" }
+      ]
+    },
+    {
+      "id": 10,
+      "title": "Cumulative embedding cost (USD)",
+      "type": "stat",
+      "gridPos": { "h": 8, "w": 6, "x": 18, "y": 24 },
+      "targets": [
+        { "expr": "rag_embedding_cost_usd_total", "legendFormat": "total USD" }
+      ]
+    }
+  ]
+}

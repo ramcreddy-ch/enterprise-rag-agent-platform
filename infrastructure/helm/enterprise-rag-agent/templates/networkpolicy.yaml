@@ -1,0 +1,43 @@
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: enterprise-rag-agent
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: enterprise-rag-agent
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector: {}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.service.targetPort }}
+  egress:
+    # DNS
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # OpenSearch, RDS, Redis, LLM/embedding provider APIs. Tightened to
+    # specific CIDRs/security groups per environment - see
+    # infrastructure/terraform/modules/{opensearch,rds}, which expose the
+    # security group IDs this policy should be paired with at the VPC layer.
+    - to:
+        - ipBlock:
+            cidr: {{ .Values.networkPolicy.allowedEgressCidrs | first }}
+      ports:
+        - protocol: TCP
+          port: 443
+        - protocol: TCP
+          port: 5432
+        - protocol: TCP
+          port: 6379
+{{- end }}

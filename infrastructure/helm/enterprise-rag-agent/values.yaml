@@ -1,0 +1,75 @@
+replicaCount: 3
+
+image:
+  repository: ghcr.io/example-org/enterprise-rag-agent-platform
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8080
+
+serviceAccount:
+  create: true
+  name: enterprise-rag-agent
+  # Replaced by CI/CD with the real IRSA role ARN from `terraform output app_iam_role_arn`
+  irsaRoleArn: "arn:aws:iam::123456789012:role/enterprise-rag-dev-app-irsa"
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi
+
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 12
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+networkPolicy:
+  enabled: true
+  allowedEgressCidrs:
+    - 0.0.0.0/0 # tightened per-environment to OpenSearch/RDS/Redis/LLM API CIDRs
+
+ingress:
+  enabled: false
+  className: alb
+  host: enterprise-rag.internal.example.com
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internal
+    alb.ingress.kubernetes.io/target-type: ip
+
+env:
+  SERVICE_NAME: enterprise-rag-agent-platform
+  ENVIRONMENT: production
+  LOG_LEVEL: INFO
+  SEARCH_BACKEND: opensearch
+  LLM_PROVIDER: anthropic
+  EMBEDDING_PROVIDER: voyage
+  CACHE_ENABLED: "true"
+  OTEL_TRACES_ENABLED: "true"
+
+configMapName: enterprise-rag-agent-config
+secretName: enterprise-rag-agent-secrets
+
+# Local/dev only - see templates/secret.yaml. Production sources secrets via
+# the External Secrets Operator from AWS Secrets Manager, not these values.
+secrets: {}
+
+podDisruptionBudget:
+  minAvailable: 2
+
+probes:
+  liveness:
+    path: /healthz
+    initialDelaySeconds: 10
+    periodSeconds: 15
+  readiness:
+    path: /readyz
+    initialDelaySeconds: 5
+    periodSeconds: 10

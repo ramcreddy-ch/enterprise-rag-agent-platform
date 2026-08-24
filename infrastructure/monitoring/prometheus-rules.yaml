@@ -1,0 +1,61 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: enterprise-rag-agent-alerts
+  namespace: enterprise-rag
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: enterprise-rag-agent.slo
+      rules:
+        - alert: RagQueryLatencyP95High
+          expr: |
+            histogram_quantile(0.95, sum(rate(rag_query_latency_seconds_bucket[5m])) by (le)) > 4
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Query p95 latency exceeds 4s SLO"
+            runbook: "docs/runbooks/on-call-runbook.md#alert-elevated-p95-query-latency"
+
+        - alert: RagHallucinationBlockRateSpike
+          expr: |
+            sum(rate(rag_hallucination_block_total[15m])) / sum(rate(rag_query_latency_seconds_count[15m])) > 0.15
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "More than 15% of queries are being blocked by the groundedness gate"
+            runbook: "docs/runbooks/on-call-runbook.md#alert-hallucination-block-rate-spike"
+
+        - alert: RagAclDenialRateDroppedToZero
+          expr: |
+            sum(rate(rag_acl_denial_total[30m])) == 0 and sum(rate(rag_query_latency_seconds_count[30m])) > 0
+          for: 30m
+          labels:
+            severity: critical
+            team: security
+          annotations:
+            summary: "ACL denial rate dropped to zero while traffic is flowing - possible ACL filter regression"
+            runbook: "docs/runbooks/acl-denial-spike.md"
+
+        - alert: RagEscalationQueueGrowing
+          expr: |
+            sum(rate(rag_escalation_total[30m])) > 0.3 * sum(rate(rag_query_latency_seconds_count[30m]))
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "More than 30% of queries are escalating to human review"
+            runbook: "docs/runbooks/on-call-runbook.md#escalation-queue-backing-up"
+
+        - alert: RagSearchBackendDegraded
+          expr: |
+            rag_search_backend_available == 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Search backend reporting unavailable - retrieval degraded to BM25-only"
+            runbook: "docs/ARCHITECTURE.md#degrade-not-fail"
